@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -------------------------------------------------------------------
+// Auth & Households
+// -------------------------------------------------------------------
+
+model Household {
+  id          String   @id @default(uuid())
+  name        String
+  invite_code String   @unique
+  created_at  DateTime @default(now())
+
+  devices              Device[]
+  items                Item[]
+  weekly_list_entries   WeeklyListEntry[]
+  monthly_categories   MonthlyCategory[]
+  recipes              Recipe[]
+  seasonal_profiles    SeasonalProfile[]
+}
+
+model Device {
+  id           String   @id @default(uuid())
+  household_id String
+  device_name  String
+  device_token String   @unique
+  created_at   DateTime @default(now())
+
+  household Household @relation(fields: [household_id], references: [id])
+}
+
+// -------------------------------------------------------------------
+// Shopping Data
+// -------------------------------------------------------------------
+
+model Item {
+  id               String   @id @default(uuid())
+  household_id     String
+  name             String
+  category         String?
+  default_quantity String?
+  note             String?
+  type             String   // weekly_staple, monthly_restock, recipe_ingredient, extra
+  is_archived      Boolean  @default(false)
+  is_checked       Boolean  @default(false)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  household          Household          @relation(fields: [household_id], references: [id])
+  weekly_list_entries WeeklyListEntry[]
+  recipe_ingredients RecipeIngredient[]
+
+  @@index([household_id])
+}
+
+model WeeklyListEntry {
+  id           String   @id @default(uuid())
+  household_id String
+  item_id      String?
+  name         String
+  quantity     String?
+  note         String?
+  source       String   // weekly, monthly, recipe, manual
+  is_checked   Boolean  @default(false)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  household Household @relation(fields: [household_id], references: [id])
+  item      Item?     @relation(fields: [item_id], references: [id])
+
+  @@index([household_id])
+}
+
+model MonthlyCategory {
+  id              String    @id @default(uuid())
+  household_id    String
+  name            String
+  review_week     Int       @default(1)
+  last_checked_at DateTime?
+  is_active       Boolean   @default(true)
+  updated_at      DateTime  @updatedAt
+
+  household Household             @relation(fields: [household_id], references: [id])
+  items     MonthlyCategoryItem[]
+
+  @@index([household_id])
+}
+
+model MonthlyCategoryItem {
+  id               String  @id @default(uuid())
+  category_id      String
+  name             String
+  default_quantity String?
+  note             String?
+  is_active        Boolean @default(true)
+  updated_at       DateTime @updatedAt
+
+  category MonthlyCategory @relation(fields: [category_id], references: [id], onDelete: Cascade)
+}
+
+model Recipe {
+  id           String   @id @default(uuid())
+  household_id String
+  name         String
+  notes        String?
+  tags         String?
+  servings     Int?
+  source_url   String?
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  household   Household          @relation(fields: [household_id], references: [id])
+  ingredients RecipeIngredient[]
+
+  @@index([household_id])
+}
+
+model RecipeIngredient {
+  id        String  @id @default(uuid())
+  recipe_id String
+  name      String
+  quantity  String?
+  note      String?
+  item_id   String?
+  updated_at DateTime @updatedAt
+
+  recipe Recipe @relation(fields: [recipe_id], references: [id], onDelete: Cascade)
+  item   Item?  @relation(fields: [item_id], references: [id])
+}
+
+model SeasonalProfile {
+  id           String  @id @default(uuid())
+  household_id String
+  name         String
+  description  String?
+  is_active    Boolean @default(false)
+  updated_at   DateTime @updatedAt
+
+  household Household              @relation(fields: [household_id], references: [id])
+  items     SeasonalProfileItem[]
+
+  @@index([household_id])
+}
+
+model SeasonalProfileItem {
+  id                       String  @id @default(uuid())
+  profile_id               String
+  item_id                  String?
+  monthly_category_item_id String?
+  name                     String?
+  category                 String?
+  target                   String  @default("weekly") // weekly, monthly
+  monthly_category_name    String?
+  behaviour                String  // add, remove, suggest
+  updated_at               DateTime @updatedAt
+
+  profile SeasonalProfile @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
