@@ -2,3 +2,5 @@ node_modules/
 .next/
 .env.local
 src/generated/
+.vercel
+.env*.local
